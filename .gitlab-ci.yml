@@ -1,0 +1,128 @@
+# GitLab CI configuration
+# Equivalent to GitHub Actions workflow
+
+stages:
+  - install
+  - test
+  - build
+  - docker-build
+
+variables:
+  NODE_VERSION: "20"
+  DOCKER_DRIVER: overlay2
+
+# Cache configuration
+cache:
+  paths:
+    - backend/node_modules/
+    - frontend/node_modules/
+
+# Backend job - Install and typecheck
+backend-install:
+  stage: install
+  image: node:${NODE_VERSION}-alpine
+  script:
+    - cd backend
+    - npm ci
+  artifacts:
+    paths:
+      - backend/node_modules/
+    expire_in: 1 hour
+
+# Backend job - Typecheck
+backend-typecheck:
+  stage: test
+  image: node:${NODE_VERSION}-alpine
+  dependencies:
+    - backend-install
+  script:
+    - cd backend
+    - npm ci
+    - npm run typecheck
+  # Note: Add test step if tests exist:
+  # - npm test
+
+# Frontend job - Install
+frontend-install:
+  stage: install
+  image: node:${NODE_VERSION}-alpine
+  script:
+    - cd frontend
+    - npm ci
+  artifacts:
+    paths:
+      - frontend/node_modules/
+    expire_in: 1 hour
+
+# Frontend job - Typecheck
+frontend-typecheck:
+  stage: test
+  image: node:${NODE_VERSION}-alpine
+  dependencies:
+    - frontend-install
+  script:
+    - cd frontend
+    - npm ci
+    - npm run typecheck
+
+# Frontend job - Build
+frontend-build:
+  stage: build
+  image: node:${NODE_VERSION}-alpine
+  dependencies:
+    - frontend-install
+  script:
+    - cd frontend
+    - npm ci
+    - npm run build
+  environment:
+    VITE_API_URL: http://localhost:4000
+  artifacts:
+    paths:
+      - frontend/dist/
+    expire_in: 1 day
+
+# Docker build - Backend
+docker-build-backend:
+  stage: docker-build
+  image: docker:24-dind
+  services:
+    - docker:24-dind
+  dependencies:
+    - backend-install
+  before_script:
+    - docker info
+  script:
+    - cd backend
+    - docker build -t ip-resolver-backend:test .
+  only:
+    - merge_requests
+    - main
+    - master
+    - develop
+
+# Docker build - Frontend
+docker-build-frontend:
+  stage: docker-build
+  image: docker:24-dind
+  services:
+    - docker:24-dind
+  dependencies:
+    - frontend-build
+  before_script:
+    - docker info
+  script:
+    - cd frontend
+    - docker build -t ip-resolver-frontend:test .
+  only:
+    - merge_requests
+    - main
+    - master
+    - develop
+
+# Design decisions:
+# - Uses GitLab CI stages: install -> test -> build -> docker-build
+# - Caches node_modules between jobs
+# - Uses Docker-in-Docker service for building images
+# - Runs Docker builds only on MRs and main branches
+# - Uses artifacts to pass dependencies between stages

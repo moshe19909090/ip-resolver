@@ -1,0 +1,1 @@
+export { DomainResolver } from './DomainResolver';

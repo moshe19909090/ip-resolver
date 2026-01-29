@@ -31,7 +31,7 @@ A Dockerized full-stack web application that displays the current host's public 
 
 ### Technology Stack
 
-- **Frontend**: React 18 + TypeScript + Vite
+- **Frontend**: React 18 + TypeScript + Vite + SCSS
 - **Backend**: Node.js 20 + Express + TypeScript
 - **Containerization**: Docker + Docker Compose
 - **Web Server**: Nginx (for serving frontend and proxying API requests)
@@ -239,9 +239,11 @@ Equivalent pipeline (`.gitlab-ci.yml`) with stages:
 
 3. **Loading States**: Separate loading states for IP fetch and domain resolution provide better UX feedback.
 
-4. **Error Handling**: User-friendly error messages displayed inline with clear styling.
+4. **Error Handling**: User-friendly error messages displayed inline with clear styling, via a reusable `ErrorMessage` component.
 
-5. **Styling**: Custom CSS (no heavy UI frameworks) for simplicity and control. Responsive design with mobile-friendly layout.
+5. **Styling**: Custom SCSS (no heavy UI frameworks) with shared variables, component-scoped styles, and a responsive, mobile-friendly layout.
+
+6. **Componentization**: UI split into focused components (`Header`, `IpAddresses`, `DomainResolver`, `HistoryList`, `HistoryItem`, `Spinner`, `ErrorMessage`) to keep concerns separated and the `App` component thin.
 
 ### Backend
 
@@ -259,7 +261,7 @@ Equivalent pipeline (`.gitlab-ci.yml`) with stages:
 
 1. **Multi-stage Builds**: Both frontend and backend use multi-stage Dockerfiles to minimize image size.
 
-2. **Nginx Proxy**: Frontend nginx configuration proxies `/api` requests to backend service. This allows the frontend to make relative API calls.
+2. **Nginx Proxy**: Frontend nginx configuration proxies `/api` requests to backend service. This allows the frontend to make relative API calls (no hard-coded API base URL in the built assets).
 
 3. **Health Checks**: Backend includes a health check endpoint for Docker health monitoring.
 
@@ -285,28 +287,44 @@ Equivalent pipeline (`.gitlab-ci.yml`) with stages:
 ip-resolver/
 ├── backend/
 │   ├── src/
-│   │   └── server.ts          # Express server and API endpoints
-│   ├── Dockerfile              # Backend Docker image
+│   │   └── server.ts              # Express server and API endpoints
+│   ├── Dockerfile                 # Backend Docker image
 │   ├── package.json
 │   └── tsconfig.json
 ├── frontend/
 │   ├── src/
-│   │   ├── App.tsx            # Main React component
-│   │   ├── App.css
-│   │   ├── main.tsx           # React entry point
-│   │   └── index.css          # Global styles
+│   │   ├── App.tsx                # Main React component (composition only)
+│   │   ├── App.scss               # App-level styles
+│   │   ├── main.tsx               # React entry point
+│   │   ├── styles/
+│   │   │   ├── index.scss         # Global styles
+│   │   │   └── variables.scss     # Shared SCSS variables (colors, etc.)
+│   │   ├── components/
+│   │   │   ├── Header/            # Header component + styles
+│   │   │   ├── IpAddresses/       # IP addresses section + styles
+│   │   │   ├── DomainResolver/    # Resolve-domain form + styles
+│   │   │   ├── HistoryList/       # History list container + styles
+│   │   │   ├── HistoryItem/       # Single history item + styles
+│   │   │   ├── Spinner/           # Reusable loading spinner + styles
+│   │   │   └── ErrorMessage/      # Reusable error message + styles
+│   │   ├── services/
+│   │   │   └── api.ts             # Frontend API client (fetch/resolve)
+│   │   ├── types/
+│   │   │   └── index.ts           # Shared TypeScript interfaces
+│   │   └── vite-env.d.ts          # Vite TypeScript helpers
 │   ├── public/
-│   │   └── index.html
-│   ├── Dockerfile             # Frontend Docker image
-│   ├── nginx.conf             # Nginx configuration
+│   │   ├── index.html
+│   │   └── vite.svg
+│   ├── Dockerfile                 # Frontend Docker image (Vite build + nginx)
+│   ├── nginx.conf                 # Nginx configuration (serves app + /api proxy)
 │   ├── vite.config.ts
 │   ├── package.json
 │   └── tsconfig.json
 ├── .github/
 │   └── workflows/
-│       └── ci.yml             # GitHub Actions CI
-├── .gitlab-ci.yml             # GitLab CI
-├── docker-compose.yml         # Docker Compose configuration
+│       └── ci.yml                 # GitHub Actions CI
+├── .gitlab-ci.yml                 # GitLab CI
+├── docker-compose.yml             # Docker Compose configuration
 ├── .gitignore
 └── README.md
 ```
